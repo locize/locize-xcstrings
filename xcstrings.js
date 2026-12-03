@@ -24,13 +24,14 @@ var _default = exports.default = {
   xcstrings2locize: _xcstrings2locize.default,
   locize2xcstrings: _locize2xcstrings.default
 };
-},{"./locize2xcstrings.js":2,"./xcstrings2locize.js":3}],2:[function(require,module,exports){
+},{"./locize2xcstrings.js":2,"./xcstrings2locize.js":4}],2:[function(require,module,exports){
 "use strict";
 
 Object.defineProperty(exports, "__esModule", {
   value: true
 });
 exports.default = locize2xcstrings;
+var _own = require("./own.js");
 var keyMetaRegex = /\[(.*?)\]$/;
 var getAllKeys = function getAllKeys(res, lngs) {
   var keys = [];
@@ -59,11 +60,13 @@ function locize2xcstrings(data) {
     strings: {},
     version: data.version || '1.0'
   };
-  var lngs = Object.keys(data.resources).sort();
+  var lngs = Object.keys(data.resources).filter(function (l) {
+    return l !== _own.PROTO;
+  }).sort();
   var keys = getAllKeys(data.resources, lngs);
   lngs.forEach(function (l) {
     keys.forEach(function (k) {
-      var _result$strings, _key, _data$resources$resul;
+      var _getOwn;
       var regRes = k.match(keyMetaRegex);
       var key;
       var keyMeta;
@@ -80,60 +83,57 @@ function locize2xcstrings(data) {
           subKeyMeta = subRegRes[1];
         }
       }
-      (_result$strings = result.strings)[_key = key] || (_result$strings[_key] = {});
-      if (!result.strings[key].comment && (_data$resources$resul = data.resources[result.sourceLanguage]) !== null && _data$resources$resul !== void 0 && (_data$resources$resul = _data$resources$resul[k]) !== null && _data$resources$resul !== void 0 && (_data$resources$resul = _data$resources$resul.context) !== null && _data$resources$resul !== void 0 && _data$resources$resul.text) {
-        var _data$resources$resul2;
-        result.strings[key].comment = (_data$resources$resul2 = data.resources[result.sourceLanguage][k]) === null || _data$resources$resul2 === void 0 || (_data$resources$resul2 = _data$resources$resul2.context) === null || _data$resources$resul2 === void 0 ? void 0 : _data$resources$resul2.text;
+      if (key === _own.PROTO || keyMeta && keyMeta.split(/[.[\]]/).indexOf(_own.PROTO) > -1) return;
+      var string = (0, _own.ownChild)(result.strings, key);
+      var sourceText = result.sourceLanguage === _own.PROTO ? undefined : (_getOwn = (0, _own.getOwn)((0, _own.getOwn)(data.resources, result.sourceLanguage), k)) === null || _getOwn === void 0 || (_getOwn = _getOwn.context) === null || _getOwn === void 0 ? void 0 : _getOwn.text;
+      if (!string.comment && sourceText) {
+        string.comment = sourceText;
       }
-      if (data.resources[l][k] === undefined || data.resources[l][k] === null) return;
-      if (typeof data.resources[l][k] === 'string') {
-        data.resources[l][k] = {
-          value: data.resources[l][k]
+      var res = data.resources[l];
+      if ((0, _own.getOwn)(res, k) === undefined || res[k] === null) return;
+      if (typeof res[k] === 'string') {
+        res[k] = {
+          value: res[k]
         };
       }
-      if (!keyMeta && data.resources[l][k].value !== undefined) {
-        var _result$strings$key, _result$strings$key$l;
-        (_result$strings$key = result.strings[key]).localizations || (_result$strings$key.localizations = {});
-        (_result$strings$key$l = result.strings[key].localizations)[l] || (_result$strings$key$l[l] = {});
-        result.strings[key].localizations[l].stringUnit = {
+      if (!keyMeta && res[k].value !== undefined) {
+        (0, _own.ownChild)((0, _own.ownChild)(string, 'localizations'), l).stringUnit = {
           state: 'translated',
-          value: data.resources[l][k].value
+          value: res[k].value
         };
       } else if (keyMeta) {
-        var _result$strings$key2, _result$strings$key$l2;
-        (_result$strings$key2 = result.strings[key]).localizations || (_result$strings$key2.localizations = {});
-        (_result$strings$key$l2 = result.strings[key].localizations)[l] || (_result$strings$key$l2[l] = {});
+        var localization = (0, _own.ownChild)((0, _own.ownChild)(string, 'localizations'), l);
         if (!subKeyMeta) {
           var splitted = keyMeta.split('.');
           splitted.reduce(function (r, s) {
-            r[s] || (r[s] = {});
+            var child = (0, _own.ownChild)(r, s);
             if (s === splitted[splitted.length - 1]) {
-              r[s].stringUnit = {
+              child.stringUnit = {
                 state: 'translated',
-                value: data.resources[l][k].value
+                value: res[k].value
               };
             }
-            return r[s];
-          }, result.strings[key].localizations[l]);
+            return child;
+          }, localization);
         } else {
           var _splitted = subKey.split('.');
           _splitted.reduce(function (r, s) {
-            r[s] || (r[s] = {});
+            var child = (0, _own.ownChild)(r, s);
             if (s === _splitted[_splitted.length - 1]) {
               var _splitted2 = subKeyMeta.split('.');
               _splitted2.reduce(function (r, s) {
-                r[s] || (r[s] = {});
+                var child = (0, _own.ownChild)(r, s);
                 if (s === _splitted2[_splitted2.length - 1]) {
-                  r[s].stringUnit = {
+                  child.stringUnit = {
                     state: 'translated',
-                    value: data.resources[l][k].value
+                    value: res[k].value
                   };
                 }
-                return r[s];
-              }, r[s]);
+                return child;
+              }, child);
             }
-            return r[s];
-          }, result.strings[key].localizations[l]);
+            return child;
+          }, localization);
         }
       }
     });
@@ -142,23 +142,37 @@ function locize2xcstrings(data) {
   return str.replace(/"\s*:\s*/g, '" : ').replace(/:\s*{},\s*/g, ': {\n\n    },\n    ');
 }
 module.exports = exports.default;
-},{}],3:[function(require,module,exports){
+},{"./own.js":3}],3:[function(require,module,exports){
+"use strict";
+
+Object.defineProperty(exports, "__esModule", {
+  value: true
+});
+exports.ownChild = exports.getOwn = exports.PROTO = void 0;
+var PROTO = exports.PROTO = '__proto__';
+var hasOwn = function hasOwn(obj, name) {
+  return obj !== undefined && obj !== null && Object.prototype.hasOwnProperty.call(obj, name);
+};
+var getOwn = exports.getOwn = function getOwn(obj, name) {
+  return hasOwn(obj, name) ? obj[name] : undefined;
+};
+var ownChild = exports.ownChild = function ownChild(obj, name) {
+  if (name === PROTO) return {};
+  if (!hasOwn(obj, name) || !obj[name]) obj[name] = {};
+  return obj[name];
+};
+},{}],4:[function(require,module,exports){
 "use strict";
 
 Object.defineProperty(exports, "__esModule", {
   value: true
 });
 exports.default = xcstrings2locize;
-function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
-function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
-function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+var _own = require("./own.js");
 var checkForComment = function checkForComment(data, result, l, key) {
   var keyMeta = arguments.length > 4 && arguments[4] !== undefined ? arguments[4] : '';
   if (l === result.sourceLng && data.strings[key].comment) {
-    var _result$resources$l, _ref;
-    (_result$resources$l = result.resources[l])[_ref = "".concat(key).concat(keyMeta)] || (_result$resources$l[_ref] = {});
-    result.resources[l]["".concat(key).concat(keyMeta)].context = {
+    (0, _own.ownChild)((0, _own.ownChild)(result.resources, l), "".concat(key).concat(keyMeta)).context = {
       text: data.strings[key].comment
     };
   }
@@ -167,62 +181,61 @@ function xcstrings2locize(data) {
   if (typeof data === 'string') data = JSON.parse(data);
   var result = {
     sourceLng: data.sourceLanguage,
-    resources: _defineProperty({}, data.sourceLanguage, {}),
+    resources: {},
     version: data.version
   };
+  (0, _own.ownChild)(result.resources, data.sourceLanguage);
   var lngs = [];
   var keys = Object.keys(data.strings);
   keys.forEach(function (key) {
+    if (key === _own.PROTO) return;
     var lngsForKey = Object.keys(data.strings[key].localizations || {});
     lngsForKey.forEach(function (l) {
       if (lngs.indexOf(l) < 0) {
-        var _result$resources;
         lngs.push(l);
-        (_result$resources = result.resources)[l] || (_result$resources[l] = {});
+        (0, _own.ownChild)(result.resources, l);
       }
     });
     if (lngsForKey.length === 0) {
-      var _result$resources$res;
-      (_result$resources$res = result.resources[result.sourceLng])[key] || (_result$resources$res[key] = {});
+      (0, _own.ownChild)((0, _own.ownChild)(result.resources, result.sourceLng), key);
     }
     lngsForKey.forEach(function (l) {
       var _data$strings$key$loc, _data$strings$key$loc2, _data$strings$key$loc3, _data$strings$key$loc5, _data$strings$key$loc6;
+      var res = (0, _own.ownChild)(result.resources, l);
       if (((_data$strings$key$loc = data.strings[key].localizations[l]) === null || _data$strings$key$loc === void 0 || (_data$strings$key$loc = _data$strings$key$loc.stringUnit) === null || _data$strings$key$loc === void 0 ? void 0 : _data$strings$key$loc.value) !== undefined) {
-        var _result$resources$l2;
-        (_result$resources$l2 = result.resources[l])[key] || (_result$resources$l2[key] = {});
-        result.resources[l][key].value = data.strings[key].localizations[l].stringUnit.value;
+        (0, _own.ownChild)(res, key).value = data.strings[key].localizations[l].stringUnit.value;
         checkForComment(data, result, l, key);
       } else if ((_data$strings$key$loc2 = data.strings[key].localizations[l]) !== null && _data$strings$key$loc2 !== void 0 && _data$strings$key$loc2.variations && (_data$strings$key$loc3 = data.strings[key].localizations[l]) !== null && _data$strings$key$loc3 !== void 0 && (_data$strings$key$loc3 = _data$strings$key$loc3.variations) !== null && _data$strings$key$loc3 !== void 0 && _data$strings$key$loc3.plural) {
-        var pluralForms = Object.keys(data.strings[key].localizations[l].variations.plural);
+        var pluralForms = Object.keys(data.strings[key].localizations[l].variations.plural).filter(function (pf) {
+          return pf !== _own.PROTO;
+        });
         pluralForms.forEach(function (pf, i) {
           var _data$strings$key$loc4;
           var keyMeta = "[variations.plural.".concat(pf, "]");
           if (((_data$strings$key$loc4 = data.strings[key].localizations[l].variations.plural[pf]) === null || _data$strings$key$loc4 === void 0 || (_data$strings$key$loc4 = _data$strings$key$loc4.stringUnit) === null || _data$strings$key$loc4 === void 0 ? void 0 : _data$strings$key$loc4.value) !== undefined) {
-            var _result$resources$l3, _ref2;
-            (_result$resources$l3 = result.resources[l])[_ref2 = "".concat(key).concat(keyMeta)] || (_result$resources$l3[_ref2] = {});
-            result.resources[l]["".concat(key).concat(keyMeta)].value = data.strings[key].localizations[l].variations.plural[pf].stringUnit.value;
+            (0, _own.ownChild)(res, "".concat(key).concat(keyMeta)).value = data.strings[key].localizations[l].variations.plural[pf].stringUnit.value;
           }
           if (i === 0) checkForComment(data, result, l, key, keyMeta);
         });
       } else if ((_data$strings$key$loc5 = data.strings[key].localizations[l]) !== null && _data$strings$key$loc5 !== void 0 && _data$strings$key$loc5.variations && (_data$strings$key$loc6 = data.strings[key].localizations[l]) !== null && _data$strings$key$loc6 !== void 0 && (_data$strings$key$loc6 = _data$strings$key$loc6.variations) !== null && _data$strings$key$loc6 !== void 0 && _data$strings$key$loc6.device) {
-        var devices = Object.keys(data.strings[key].localizations[l].variations.device);
+        var devices = Object.keys(data.strings[key].localizations[l].variations.device).filter(function (d) {
+          return d !== _own.PROTO;
+        });
         devices.forEach(function (d, i) {
           var _data$strings$key$loc7, _data$strings$key$loc8;
           var keyMeta = "[variations.device.".concat(d, "]");
           if (((_data$strings$key$loc7 = data.strings[key].localizations[l].variations.device[d]) === null || _data$strings$key$loc7 === void 0 || (_data$strings$key$loc7 = _data$strings$key$loc7.stringUnit) === null || _data$strings$key$loc7 === void 0 ? void 0 : _data$strings$key$loc7.value) !== undefined) {
-            var _result$resources$l4, _ref3;
-            (_result$resources$l4 = result.resources[l])[_ref3 = "".concat(key).concat(keyMeta)] || (_result$resources$l4[_ref3] = {});
-            result.resources[l]["".concat(key).concat(keyMeta)].value = data.strings[key].localizations[l].variations.device[d].stringUnit.value;
+            (0, _own.ownChild)(res, "".concat(key).concat(keyMeta)).value = data.strings[key].localizations[l].variations.device[d].stringUnit.value;
             if (i === 0) checkForComment(data, result, l, key, keyMeta);
           } else if ((_data$strings$key$loc8 = data.strings[key].localizations[l].variations.device[d]) !== null && _data$strings$key$loc8 !== void 0 && (_data$strings$key$loc8 = _data$strings$key$loc8.variations) !== null && _data$strings$key$loc8 !== void 0 && _data$strings$key$loc8.plural) {
-            var subPluralForms = Object.keys(data.strings[key].localizations[l].variations.device[d].variations.plural);
+            var subPluralForms = Object.keys(data.strings[key].localizations[l].variations.device[d].variations.plural).filter(function (pf) {
+              return pf !== _own.PROTO;
+            });
             subPluralForms.forEach(function (pf, j) {
               var _data$strings$key$loc9;
               var subKeyMeta = "[variations.device.".concat(d, "[variations.plural.").concat(pf, "]]");
               if (((_data$strings$key$loc9 = data.strings[key].localizations[l].variations.device[d].variations.plural[pf]) === null || _data$strings$key$loc9 === void 0 || (_data$strings$key$loc9 = _data$strings$key$loc9.stringUnit) === null || _data$strings$key$loc9 === void 0 ? void 0 : _data$strings$key$loc9.value) !== undefined) {
-                var _result$resources$l5, _ref4;
-                (_result$resources$l5 = result.resources[l])[_ref4 = "".concat(key).concat(subKeyMeta)] || (_result$resources$l5[_ref4] = {});
-                result.resources[l]["".concat(key).concat(subKeyMeta)].value = data.strings[key].localizations[l].variations.device[d].variations.plural[pf].stringUnit.value;
+                (0, _own.ownChild)(res, "".concat(key).concat(subKeyMeta)).value = data.strings[key].localizations[l].variations.device[d].variations.plural[pf].stringUnit.value;
               }
               if (i === 0 && j === 0) checkForComment(data, result, l, key, subKeyMeta);
             });
@@ -234,5 +247,5 @@ function xcstrings2locize(data) {
   return result;
 }
 module.exports = exports.default;
-},{}]},{},[1])(1)
+},{"./own.js":3}]},{},[1])(1)
 });
